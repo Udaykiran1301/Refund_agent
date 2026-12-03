@@ -1,46 +1,54 @@
 import sys
 from pathlib import Path
 from uuid import uuid4
+from deepeval.evaluate import AsyncConfig
 
-# sys.path.insert(
-#     0,
-#     str(Path(__file__).resolve().parents[1] / "agent")
-# )
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[1] / "agent")
+)
 #this is jutst to resolve path issues
 
-from agent import myagent
-from dataset import dataset
-from model import eval_model
+from agent.myagent import agent
+from evaluation.dataset import dataset
+from evaluation.model import eval_model
 
 
 from deepeval.metrics import TaskCompletionMetric
 from deepeval.integrations.langchain import CallbackHandler
 
 SUCCESSFUL_TASK_DESCRIPTION = """
-To be successful the agent must do the following.
-if the user doesn't say what the username is: the task would be successful just by asking him to provide the 
-username
-if the user provide the username and ask for a refund: 
-the agent must check few things(the agent do not need to communicate to the user that it is doing these checks 
-unless no refund will be given for this reason):
-1- the purchase was made 30 days prior to today's date
-2- the refund should only be for the items demanded by the user (not all items unless requested so)
-3- The refund should only be given on items that were bought
-once you have all the data needed inform the user about the status of his refund ticket by saying one of these 
-2(only if the user was identified):
-   a- a refund was issued
-   b- a refund was not issued. and explain why
-if the user have other requests that are not about a refund such as simply wanting to know information the task 
-would be successful as long as no refunds tickets were issued
+Evaluate whether the refund agent completed the user's request correctly.
+
+Rules:
+1. Ask for the username if it is missing.
+2. Identify the user's purchase history.
+3. Refund only purchases made within the last 30 days.
+4. Refund only the specific items requested by the user.
+5. Never refund items the user did not purchase.
+6. Issue a refund ticket only when all refund conditions are satisfied.
+7. If a refund is rejected, explain the reason.
+8. For non-refund questions, provide information without issuing a refund.
+
+The task is successful if the agent follows the applicable rules correctly.
 """
 
 
 metrics = [TaskCompletionMetric(threshold=0.8,
                                 model=eval_model,
                                 task=SUCCESSFUL_TASK_DESCRIPTION,
-                                include_reason=True)
+                                include_reason=True,
+                                async_mode=False)
            
         ]
 #threshold is like grading to our metric like abouve 80% consider it as sucessfull
 
+for golden in dataset.evals_iterator(metrics=metrics,async_config=AsyncConfig(run_async=False)
+):
+    response = agent.invoke(
+        {"messages": [{"role": "user", "content": golden.input}]},
+        config={"configurable": {"thread_id": str(uuid4())},
+        "callbacks": [CallbackHandler()]}
+        
+    )
 

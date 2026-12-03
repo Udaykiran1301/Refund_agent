@@ -14,7 +14,9 @@ dependencies = [
     "langchain-groq>=1.2.1",
     "langchain-openai>=1.8.5",
     "langgraph>=1.2.25",
+    "litellm>=1.112.1",
     "numpy>=2.5.5",
+    "openai>=3.62.2",
     "pandas>=3.1.2",
 ]
 
